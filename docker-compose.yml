@@ -1,0 +1,147 @@
+version: "3.9"
+
+services:
+  # === INDONESIA (shard 0) ===
+  postgres-id-primary:
+    image: postgres:16
+    container_name: postgres-id-primary
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: prod
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - postgres-id-primary-data:/var/lib/postgresql/data
+      - ./pg_hba.conf:/var/lib/postgresql/data/pg_hba.conf   # ← critical for replication
+    ports:
+      - "9871:5432"
+    command: postgres -c wal_level=replica -c max_wal_senders=10 -c max_replication_slots=10 -c hot_standby=on -c listen_addresses='*'
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  postgres-id-replica1:
+    image: postgres:16
+    container_name: postgres-id-replica1
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: prod
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      PRIMARY_HOST: postgres-id-primary
+    volumes:
+      - postgres-id-replica1-data:/var/lib/postgresql/data
+      - ./replica-entrypoint.sh:/docker-entrypoint.sh
+    ports:
+      - "9872:5432"
+    command: bash /docker-entrypoint.sh
+    depends_on:
+      postgres-id-primary:
+        condition: service_healthy
+
+  postgres-id-replica2:
+    image: postgres:16
+    container_name: postgres-id-replica2
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: prod
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      PRIMARY_HOST: postgres-id-primary
+    volumes:
+      - postgres-id-replica2-data:/var/lib/postgresql/data
+      - ./replica-entrypoint.sh:/docker-entrypoint.sh
+    ports:
+      - "9873:5432"
+    command: bash /docker-entrypoint.sh
+    depends_on:
+      postgres-id-primary:
+        condition: service_healthy
+
+  # === SINGAPORE (shard 1) ===
+  postgres-sg-primary:
+    image: postgres:16
+    container_name: postgres-sg-primary
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: prod
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - postgres-sg-primary-data:/var/lib/postgresql/data
+      - ./pg_hba.conf:/var/lib/postgresql/data/pg_hba.conf   # ← critical for replication
+    ports:
+      - "9874:5432"
+    command: postgres -c wal_level=replica -c max_wal_senders=10 -c max_replication_slots=10 -c hot_standby=on -c listen_addresses='*'
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  postgres-sg-replica1:
+    image: postgres:16
+    container_name: postgres-sg-replica1
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: prod
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      PRIMARY_HOST: postgres-sg-primary
+    volumes:
+      - postgres-sg-replica1-data:/var/lib/postgresql/data
+      - ./replica-entrypoint.sh:/docker-entrypoint.sh
+    ports:
+      - "9875:5432"
+    command: bash /docker-entrypoint.sh
+    depends_on:
+      postgres-sg-primary:
+        condition: service_healthy
+
+  postgres-sg-replica2:
+    image: postgres:16
+    container_name: postgres-sg-replica2
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: prod
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      PRIMARY_HOST: postgres-sg-primary
+    volumes:
+      - postgres-sg-replica2-data:/var/lib/postgresql/data
+      - ./replica-entrypoint.sh:/docker-entrypoint.sh
+    ports:
+      - "9876:5432"
+    command: bash /docker-entrypoint.sh
+    depends_on:
+      postgres-sg-primary:
+        condition: service_healthy
+
+  pgdog:
+    image: ghcr.io/pgdogdev/pgdog:main
+    container_name: pgdog
+    restart: unless-stopped
+    ports:
+      - "6432:6432"
+    volumes:
+      - ./pgdog.toml:/pgdog/pgdog.toml
+      - ./users.toml:/pgdog/users.toml
+    depends_on:
+      - postgres-id-primary
+      - postgres-id-replica1
+      - postgres-id-replica2
+      - postgres-sg-primary
+      - postgres-sg-replica1
+      - postgres-sg-replica2
+    environment:
+      RUST_LOG: info
+
+volumes:
+  postgres-id-primary-data:
+  postgres-id-replica1-data:
+  postgres-id-replica2-data:
+  postgres-sg-primary-data:
+  postgres-sg-replica1-data:
+  postgres-sg-replica2-data:

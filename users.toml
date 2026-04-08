@@ -1,0 +1,4 @@
+[[users]]
+name = "postgres"
+database = "prod"
+password = "postgres"

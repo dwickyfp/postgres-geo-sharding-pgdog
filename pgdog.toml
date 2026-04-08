@@ -1,0 +1,81 @@
+[general]
+host = "0.0.0.0"
+port = 6432
+default_pool_size = 20
+min_pool_size = 2
+pooler_mode = "transaction"
+cross_shard_disabled = false
+
+# Sharding config
+[[sharded_tables]]
+database = "prod"
+column = "region"
+data_type = "varchar"
+
+[[sharded_mappings]]
+database = "prod"
+column = "region"
+kind = "list"
+values = ["ID"]
+shard = 0
+
+[[sharded_mappings]]
+database = "prod"
+column = "region"
+kind = "list"
+values = ["SG"]
+shard = 1
+
+[[sharded_mappings]]
+database = "prod"
+column = "region"
+kind = "default"
+shard = 0
+
+# ================================================
+# FIXED ROLES: Primary = writes only, Replicas = reads only
+# ================================================
+
+# === INDONESIA (shard 0) ===
+[[databases]]
+name = "prod"
+host = "postgres-id-primary"
+port = 5432
+shard = 0
+role = "primary"          # ← ONLY this node handles writes
+
+[[databases]]
+name = "prod"
+host = "postgres-id-replica1"
+port = 5432
+shard = 0
+role = "replica"          # ← reads only
+
+[[databases]]
+name = "prod"
+host = "postgres-id-replica2"
+port = 5432
+shard = 0
+role = "replica"          # ← reads only
+
+# === SINGAPORE (shard 1) ===
+[[databases]]
+name = "prod"
+host = "postgres-sg-primary"
+port = 5432
+shard = 1
+role = "primary"          # ← ONLY this node handles writes
+
+[[databases]]
+name = "prod"
+host = "postgres-sg-replica1"
+port = 5432
+shard = 1
+role = "replica"          # ← reads only
+
+[[databases]]
+name = "prod"
+host = "postgres-sg-replica2"
+port = 5432
+shard = 1
+role = "replica"          # ← reads only
